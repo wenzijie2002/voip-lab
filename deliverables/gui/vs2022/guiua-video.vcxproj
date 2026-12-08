@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{9D4E7A2B-5C18-4F63-B0D2-7A8E9F1C3D52}</ProjectGuid>
+    <RootNamespace>guiua_video</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <OutDir>$(ProjectDir)..\debug\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(ProjectName)\Debug\</IntDir>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <OutDir>$(ProjectDir)..\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(ProjectName)\$(Configuration)\</IntDir>
+    <TargetName>guiua-video</TargetName>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;UNICODE;_UNICODE;PJ_WIN64=1;PJ_M_X86_64=1;_CRT_SECURE_NO_WARNINGS;GUI_WITH_VIDEO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\video\pjproject-video\pjlib\include;$(ProjectDir)..\..\video\pjproject-video\pjlib-util\include;$(ProjectDir)..\..\video\pjproject-video\pjmedia\include;$(ProjectDir)..\..\video\pjproject-video\pjnath\include;$(ProjectDir)..\..\video\pjproject-video\pjsip\include;$(ProjectDir)..\..\video\third_party\SDL2\SDL2-2.24.2\include;$(ProjectDir)..\..\video\third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <Optimization>Disabled</Optimization>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(ProjectDir)..\..\video\pjproject-video\lib;$(ProjectDir)..\..\video\third_party\SDL2\SDL2-2.24.2\lib\x64;$(ProjectDir)..\..\video\third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>libpjproject-x86_64-x64-vc14-Debug.lib;SDL2.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;Iphlpapi.lib;dsound.lib;dxguid.lib;netapi32.lib;mswsock.lib;ws2_32.lib;odbc32.lib;odbccp32.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;shell32.lib;comctl32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;PJ_WIN64=1;PJ_M_X86_64=1;_CRT_SECURE_NO_WARNINGS;GUI_WITH_VIDEO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)..\..\video\pjproject-video\pjlib\include;$(ProjectDir)..\..\video\pjproject-video\pjlib-util\include;$(ProjectDir)..\..\video\pjproject-video\pjmedia\include;$(ProjectDir)..\..\video\pjproject-video\pjnath\include;$(ProjectDir)..\..\video\pjproject-video\pjsip\include;$(ProjectDir)..\..\video\third_party\SDL2\SDL2-2.24.2\include;$(ProjectDir)..\..\video\third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <Optimization>MaxSpeed</Optimization>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalLibraryDirectories>$(ProjectDir)..\..\video\pjproject-video\lib;$(ProjectDir)..\..\video\third_party\SDL2\SDL2-2.24.2\lib\x64;$(ProjectDir)..\..\video\third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>libpjproject-x86_64-x64-vc14-Release.lib;SDL2.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;Iphlpapi.lib;dsound.lib;dxguid.lib;netapi32.lib;mswsock.lib;ws2_32.lib;odbc32.lib;odbccp32.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;shell32.lib;comctl32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="..\src\guiua.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\ui_modern.h" />
+  </ItemGroup>
+
+  <!-- 构建后把 SDL2 / FFmpeg 的运行时 DLL 拷到 exe 旁边 -->
+  <Target Name="CopyVideoRuntime" AfterTargets="Build">
+    <ItemGroup>
+      <VidDll Include="$(MSBuildProjectDirectory)\..\..\video\third_party\SDL2\SDL2-2.24.2\lib\x64\SDL2.dll" />
+      <VidDll Include="$(MSBuildProjectDirectory)\..\..\video\third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\bin\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VidDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

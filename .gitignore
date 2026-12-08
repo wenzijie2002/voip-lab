@@ -1,0 +1,21 @@
+# Generated dependency trees and developer state
+/voip-baseline/pjproject-2.18/
+/deliverables/video/pjproject-video/
+/deliverables/video/third_party/
+.vs/
+__pycache__/
+obj/
+debug/
+runs/
+logs/
+*.exe
+*.dll
+*.lib
+*.pdb
+*.ilk
+*.obj
+*.log
+*.vcxproj.user
+*.pcapng
+*.wav
+*.avi
