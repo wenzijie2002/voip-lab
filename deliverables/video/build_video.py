@@ -24,7 +24,7 @@ if not os.path.exists(sln):
     sys.exit("找不到解决方案：%s" % sln)
 
 cmd = [msb, sln, "/t:pjsua", "/p:Configuration=Release", "/p:Platform=x64",
-       "/p:PlatformToolset=v143", "/m", "/nologo", "/v:m", "/clp:Summary;ErrorsOnly;WarningsOnly"]
+       "/p:PlatformToolset=v143", "/m:1", "/nr:false", "/p:MultiProcessorCompilation=true", "/nologo", "/v:m", "/clp:Summary;ErrorsOnly;WarningsOnly"]
 
 print("MSBuild:", msb)
 print("Solution:", sln)

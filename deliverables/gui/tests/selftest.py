@@ -33,7 +33,11 @@ HERE = Path(__file__).resolve().parent
 GUI_DIR = HERE.parent
 EXE = GUI_DIR / "guiua.exe"
 KIT_DIR = GUI_DIR.parent / "baseline-kit"
-PJSUA = KIT_DIR / "pjsua-x86_64-x64-vc14-Release.exe"
+PJSUA = Path(__file__).resolve().parents[2] / "baseline-kit" / "pjsua-x86_64-x64-vc14-Release.exe"
+if not PJSUA.exists():
+    PJSUA = Path(__file__).resolve().parents[3] / "voip-baseline/pjproject-2.18/pjsip-apps/bin" / PJSUA.name
+if os.environ.get("PJSUA_EXE"):
+    PJSUA = Path(os.environ["PJSUA_EXE"]).resolve()
 WIRESHARK = Path(os.environ.get("WIRESHARK_DIR", r"C:\Program Files\Wireshark"))
 DUMPCAP = WIRESHARK / "dumpcap.exe"
 TSHARK = WIRESHARK / "tshark.exe"

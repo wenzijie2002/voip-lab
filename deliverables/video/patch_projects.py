@@ -93,7 +93,7 @@ def main():
     print("FFmpeg inc :", ff_inc)
     print("FFmpeg lib :", ff_lib)
     if not all([sdl_inc, sdl_lib, ff_inc, ff_lib]):
-        print("依赖不全，先跑 fetch_deps.py")
+        print("依赖不全，请按 README 配置 SDL2 和 FFmpeg")
         return 1
 
     build = os.path.join(ROOT, "pjproject-video", "pjmedia", "build")

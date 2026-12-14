@@ -57,7 +57,7 @@ def main():
     log = RUN / "A.log"
     p = subprocess.Popen([str(EXE), "--local-port", "15070", "--rtp-port", "14000",
                           "--ip", "127.0.0.1", "--null-audio", "--video",
-                          "--video-cap-dev", "5", "--hidden",
+                           "--hidden",
                           "--self-hotplug-ms", "1500",
                           "--log", str(log), "--exit-after-ms", "9000"],
                          cwd=str(RUN), stdin=subprocess.DEVNULL,
@@ -117,7 +117,7 @@ def main():
 
     text = log.read_text(encoding="utf-8", errors="replace")
     rec("自测：模拟一次设备接入事件" in text, "自测事件已触发")
-    rec("收到设备变更通知" in text, "窗口收到 WM_DEVICECHANGE")
+    rec("收到设备变更通知" in text, "模拟进入设备变更处理函数")
     rec("设备列表已刷新" in text, "防抖后执行了重枚举")
     rec(text.count("设备列表已刷新（按系统当前设备重建）") == 1,
         "只执行一次重枚举（防抖生效）",

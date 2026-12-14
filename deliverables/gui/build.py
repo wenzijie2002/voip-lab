@@ -56,6 +56,7 @@ def find_toolchain():
 
 
 def main():
+    sys.stdout.reconfigure(errors="replace")
     if "--clean" in sys.argv and os.path.isdir(OBJ):
         shutil.rmtree(OBJ)
     os.makedirs(OBJ, exist_ok=True)
@@ -86,7 +87,7 @@ def main():
         ff_inc = find_dir(os.path.join(TP, "ffmpeg6"), "avcodec.h")
         ff_lib = find_dir(os.path.join(TP, "ffmpeg6"), "avcodec.lib", prefer="x64")
         if not all([sdl_inc, sdl_lib, ff_inc, ff_lib]):
-            sys.exit("视频依赖不全，先跑 video/fetch_deps.py 和 patch_projects.py")
+            sys.exit("视频依赖不全，请按 README 配置 SDL2、FFmpeg 并运行 patch_projects.py")
         if os.path.basename(ff_inc).lower() == "libavcodec":
             ff_inc = os.path.dirname(ff_inc)
         include += [sdl_inc, ff_inc]
@@ -111,7 +112,7 @@ def main():
 
     print("\n开始编译 ...\n")
     p = subprocess.run(cmd, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace")
+                       encoding="mbcs", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
     print((p.stdout or "") + (p.stderr or ""))
     if p.returncode != 0 or not os.path.exists(OUT):
         print("构建失败，返回码", p.returncode)

@@ -23,6 +23,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -200,14 +201,27 @@ class SipProxy:
             return
 
         # 组装转发报文：Via 在栈顶；INVITE 插 Record-Route
-        branch = new_branch()
+        # 同一事务的重传、CANCEL 和非 2xx ACK 必须沿用 INVITE 的下游分支。
+        via = hdr_first(headers, "Via")
+        original = branch_of(via)
+        parts = cseq.split()
+        key = (addr, original, callid, parts[0] if parts else "")
+        branch = ("z9hG4bK" + hashlib.sha256(repr(key).encode()).hexdigest()[:32]
+                  if original else new_branch())
+        hops = hdr_first(headers, "Max-Forwards", "70")
+        if not hops.isdigit() or int(hops) <= 0:
+            if method != "ACK":
+                self.send_simple_response(483, "Too Many Hops", headers, addr)
+            return
         our_via = "SIP/2.0/UDP %s:%d;branch=%s;rport" % (self.ip, self.port, branch)
-        new_headers = [("Via", our_via)]
+        new_headers = [("Via", our_via), ("Max-Forwards", str(int(hops)-1))]
         if method == "INVITE":
             new_headers.append(("Record-Route", "<sip:%s:%d;lr>" % (self.ip, self.port)))
 
         # 松路由：请求若带着指向本代理的 Route，要剥掉再按 R-URI 发
         for k, v in headers:
+            if k.lower() == "max-forwards":
+                continue
             if k.lower() == "route":
                 remain = [x for x in v.split(",")
                           if not self._route_is_me(x)]
@@ -220,7 +234,7 @@ class SipProxy:
         self.sock.sendto(out, target)
 
         with self.lock:
-            self.txns[branch] = {"addr": addr, "method": method,
+            self.txns[(branch, method)] = {"addr": addr, "method": method,
                                  "callid": callid, "created": time.time()}
 
         self.log("forward", method=method, src=src,
@@ -265,7 +279,7 @@ class SipProxy:
             return
         branch = branch_of(vias[0])
         with self.lock:
-            txn = self.txns.get(branch)
+            txn = self.txns.get((branch, hdr_first(headers, "CSeq").split()[-1].upper()))
         if not txn:
             self.log("orphan-response", status=start, src="%s:%d" % addr, note="no-txn")
             return

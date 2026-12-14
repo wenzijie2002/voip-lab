@@ -19,6 +19,10 @@ except Exception:
 HERE = Path(__file__).resolve().parent
 PROXY_DIR = HERE.parent
 PJSUA = Path(__file__).resolve().parents[2] / "baseline-kit" / "pjsua-x86_64-x64-vc14-Release.exe"
+if not PJSUA.exists():
+    PJSUA = Path(__file__).resolve().parents[3] / "voip-baseline/pjproject-2.18/pjsip-apps/bin" / PJSUA.name
+if os.environ.get("PJSUA_EXE"):
+    PJSUA = Path(os.environ["PJSUA_EXE"]).resolve()
 RUN = PROXY_DIR / "runs" / time.strftime("smoke-%Y%m%d-%H%M%S")
 RUN.mkdir(parents=True, exist_ok=True)
 CREATE_NO_WINDOW = 0x08000000

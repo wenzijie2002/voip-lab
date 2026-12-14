@@ -4,6 +4,9 @@ Windows x64 SIP 客户端，包含语音版、H.264 视频版和供实验使用�
 
 ## 用运行包联调
 
+v0.2.0 默认手动挂断。旧版 v0.1.0 两端务必加 `--talk-ms 0`。两人使用同一版本，在可信局域网内操作，代理不做鉴权。选择 Wi-Fi 或以太网 IPv4，避开回环和 VPN 虚拟网卡。先接好耳机与摄像头。视频模式在拨号或接听前选择，通话中锁定，需要切换请挂断重拨。仅语音时优先使用 guiua.exe。
+
+
 从本仓库的 Releases 下载 `voip-win64.zip`，在两台 Windows x64 电脑分别解压。保持 DLL 和 exe 在同一目录。代理跑在 A 电脑，需要 Python 3，B 电脑只需运行客户端。
 
 让两台电脑的局域网地址互相可达。在 A 的 PowerShell 中启动代理。把下面的示例 IP 换成两台电脑的实际地址。
@@ -17,7 +20,7 @@ python .\sipproxy.py --ip $proxyIp --port 15060 --domain example.com --log proxy
 
 ```powershell
 $proxyIp = '192.168.1.10'
-.\guiua.exe --ip $proxyIp --user a --domain example.com --local-port 15070 --rtp-port 14000 --registrar "sip:${proxyIp}:15060" --proxy "sip:${proxyIp}:15060" --uri 'sip:b@example.com'
+.\guiua.exe --talk-ms 0 --ip $proxyIp --user a --domain example.com --local-port 15070 --rtp-port 14000 --registrar "sip:${proxyIp}:15060" --proxy "sip:${proxyIp}:15060" --uri 'sip:b@example.com'
 ```
 
 在 B 启动被叫。
@@ -25,10 +28,12 @@ $proxyIp = '192.168.1.10'
 ```powershell
 $proxyIp = '192.168.1.10'
 $calleeIp = '192.168.1.11'
-.\guiua.exe --ip $calleeIp --user b --domain example.com --local-port 15071 --rtp-port 14010 --registrar "sip:${proxyIp}:15060" --proxy "sip:${proxyIp}:15060"
+.\guiua.exe --talk-ms 0 --ip $calleeIp --user b --domain example.com --local-port 15071 --rtp-port 14010 --registrar "sip:${proxyIp}:15060" --proxy "sip:${proxyIp}:15060"
 ```
 
 两端注册后，由 A 拨号、B 接听。确认能互相听见再挂断。测视频时，两端换成 `guiua-video.exe` 并加 `--video`。代理的 SIP 端口是 UDP 15060，客户端信令使用 UDP 15070 和 15071。媒体直接在客户端之间传输，媒体地址和端口以协商出的 SDP 为准。
+
+注册前在 B 的实际网卡开始抓包，A 如需记录本机到代理的流量还要同时抓回环。看到两端注册成功再拨号，分别确认双向语音、视频、挂断并反向呼叫（B 的目标改为 sip:a@example.com）。退出后保存抓包与日志。客户端加 --log A-audio.log 等参数区分每轮，默认日志会覆盖。
 
 ## 从源码构建
 
@@ -51,3 +56,5 @@ python deliverables/gui/build.py --video
 ```
 
 GUI 产物在 `deliverables/gui/`。GUI 的 VS 工程在 `deliverables/gui/vs2022/`。回环脚本和各组件的测试代码随源码提供。
+
+视频源码目录下应直接看到 pjproject-vs14.sln，可在新建空目录解包时使用 tar.exe 的 --strip-components=1。若 MSBuild 并行节点等待，追加 /m:1 /nr:false 。Python 使用 Windows 版 CPython。测试需另备 Wireshark、Npcap 和 Pillow。代理与 GUI 自动测试优先使用 PJSUA_EXE 环境变量指定的绝对路径，也会查找 baseline-kit 或从源码构建出的基线。视频测试先将 VIDEO_DEV_A、VIDEO_DEV_B 设为本机两种彩条源的编号。界面和抓包测试会启动客户端，需在允许显示窗口时进行。

@@ -130,17 +130,19 @@ def save_printwindow(hwnd, path):
 
 
 def main():
+    if not all(os.getenv(k, "").isdigit() for k in ("VIDEO_DEV_A", "VIDEO_DEV_B")):
+        sys.exit("先按本机彩条源编号设置 VIDEO_DEV_A 和 VIDEO_DEV_B，避免误开摄像头")
     if not EXE.exists():
         sys.exit("找不到 guiua-video.exe，先跑 build.py --video")
 
     pb, blog = start("B", 15071, 14010,
-                     ["--video-cap-dev", "6", "--auto-answer", "--hidden", "--talk-ms", "12000"])
+                     ["--video-cap-dev", os.environ["VIDEO_DEV_B"], "--auto-answer", "--hidden", "--talk-ms", "12000"])
     print("等待被叫就绪 ...")
     rec(wait_text(blog, "界面已就绪", 12), "被叫就绪")
     time.sleep(0.5)
 
     pa, alog = start("A", 15070, 14000,
-                     ["--video-cap-dev", "5", "--auto-caller",
+                     ["--video-cap-dev", os.environ["VIDEO_DEV_A"], "--auto-caller",
                       "--uri", "sip:b@127.0.0.1:15071", "--talk-ms", "9000",
                       "--pos", "20,20"])
     rec(wait_text(alog, "通话已建立", 15), "通话建立")

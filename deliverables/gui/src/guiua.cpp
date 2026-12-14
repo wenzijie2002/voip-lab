@@ -11,7 +11,9 @@
 // 编译：见 build.py / build.bat（VS2022 + Windows SDK，链接现成的 libpjproject 静态库）
 
 #define WIN32_LEAN_AND_MEAN
+#ifndef _CRT_SECURE_NO_WARNINGS
 #define _CRT_SECURE_NO_WARNINGS
+#endif
 
 #include <pjlib.h>
 #include <pjlib-util.h>
@@ -274,6 +276,18 @@ static void on_reg_state(pjsua_acc_id acc_id)
     if (g_main) PostMessageW(g_main, WM_APP_UI, 0, 0);
 }
 
+static pj_status_t answer_selected_media(pjsua_call_id id)
+{
+    pjsua_call_setting cs;
+    pjsua_call_setting_default(&cs);
+#ifdef GUI_WITH_VIDEO
+    cs.vid_cnt = g_video_on ? 1 : 0;
+#else
+    cs.vid_cnt = 0;
+#endif
+    return pjsua_call_answer2(id, &cs, 200, NULL, NULL);
+}
+
 static void on_incoming_call(pjsua_acc_id acc_id, pjsua_call_id call_id, pjsip_rx_data* rdata)
 {
     PJ_UNUSED_ARG(acc_id);
@@ -290,7 +304,7 @@ static void on_incoming_call(pjsua_acc_id acc_id, pjsua_call_id call_id, pjsip_r
     app_log("来电：%s", remote);
 
     if (g_opt.auto_answer) {
-        pj_status_t st = pjsua_call_answer(call_id, 200, NULL, NULL);
+        pj_status_t st = answer_selected_media(call_id);
         app_log("自动接听 → 200 OK（%s）", st == PJ_SUCCESS ? "成功" : "失败");
         g_incoming = 0;
     }
@@ -327,6 +341,7 @@ static void on_call_state(pjsua_call_id call_id, pjsip_event* e)
         app_log("通话结束，通话时长 %s", dur);
         g_call = PJSUA_INVALID_ID;
         g_incoming = 0;
+        g_muted = 0;
 #ifdef GUI_WITH_VIDEO
         unembed_video();
 #endif
@@ -423,9 +438,9 @@ static void do_dial(void)
 static void do_answer(void)
 {
     if (g_call == PJSUA_INVALID_ID) return;
-    pj_status_t st = pjsua_call_answer(g_call, 200, NULL, NULL);
+    pj_status_t st = answer_selected_media(g_call);
     app_log("接听 → 200 OK（%s）", st == PJ_SUCCESS ? "成功" : "失败");
-    g_incoming = 0;
+    if (st == PJ_SUCCESS) g_incoming = 0;
     PostMessageW(g_main, WM_APP_UI, 0, 0);
 }
 
@@ -633,6 +648,7 @@ static void register_device_notify(HWND hwnd)
 
 static void enum_devices(void)
 {
+    bool mic_removed = false;
     static int last_mic = -1, last_cam = -1;
 
     wchar_t prevMic[128] = L"";
@@ -663,10 +679,15 @@ static void enum_devices(void)
             want = (int)SendMessageW(g_combo_mic, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)prevMic);
             if (want == CB_ERR) {
                 want = 0;
+                mic_removed = true;
                 app_log("原麦克风已移除，回退到默认设备");
             }
         }
-        if (micCnt > 0) SendMessageW(g_combo_mic, CB_SETCURSEL, want, 0);
+        if (micCnt > 0) {
+            SendMessageW(g_combo_mic, CB_SETCURSEL, want, 0);
+            if (mic_removed && !g_opt.null_audio)
+                pjsua_set_snd_dev((int)SendMessageW(g_combo_mic, CB_GETITEMDATA, want, 0), -1);
+        }
     }
 
 #ifdef GUI_WITH_VIDEO
@@ -836,6 +857,9 @@ static void refresh_ui(void)
     embed_remote_video();
 #endif
 
+#ifdef GUI_WITH_VIDEO
+    EnableWindow(g_chk_video, g_call == PJSUA_INVALID_ID || g_incoming);
+#endif
     EnableWindow(g_btn_dial, g_call == PJSUA_INVALID_ID);
     EnableWindow(g_btn_answer, g_incoming && g_call != PJSUA_INVALID_ID);
     EnableWindow(g_btn_hangup, g_call != PJSUA_INVALID_ID);
@@ -913,6 +937,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_HANGUP: do_hangup(); return 0;
         case IDC_MUTE:   do_mute();   return 0;
         case IDC_VIDEO:
+            if (g_call != PJSUA_INVALID_ID && !g_incoming) return 0;
             g_video_on = !g_video_on;
             g_opt.video = g_video_on;
             SetWindowTextW(g_chk_video, g_video_on ? L"视频 开" : L"视频 关");
@@ -957,6 +982,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         case TID_DEVSCAN:
             KillTimer(hwnd, TID_DEVSCAN);
+            pjmedia_aud_dev_refresh();
+#ifdef GUI_WITH_VIDEO
+            pjmedia_vid_dev_refresh();
+#endif
             enum_devices();
             app_log("设备列表已刷新（按系统当前设备重建）");
             return 0;
@@ -1036,7 +1065,7 @@ static pj_status_t ua_init(void)
     cfg.cb.on_call_state        = &on_call_state;
     cfg.cb.on_call_media_state  = &on_call_media_state;
     cfg.cb.on_reg_state         = &on_reg_state;
-    cfg.max_calls               = 4;
+    cfg.max_calls               = 1;
 
     pjsua_logging_config lc;
     pjsua_logging_config_default(&lc);
@@ -1175,7 +1204,7 @@ static void parse_args_from(int argc, char** argv)
     PJ_UNUSED_ARG(argc);
     g_opt.local_port    = 15070;
     g_opt.rtp_port      = 14000;
-    g_opt.talk_ms       = 5000;
+    g_opt.talk_ms       = 0;
     g_opt.video_cap_dev = -1;
     g_opt.video_rend_dev= -2;
     g_opt.self_hotplug_ms = 0;
@@ -1235,8 +1264,8 @@ static void parse_args_from(int argc, char** argv)
                         L"  --turn-srv HOST:PORT  TURN 服务器\n"
                         L"  --turn-user NAME      TURN 用户名\n"
                         L"  --turn-passwd PASS    TURN 密码\n"
-                        L"  --video               启用视频（视频版 exe 有效）\n"
-                        L"  --video-cap-dev N     视频采集设备（-1 自动；5/6 是 Colorbar）\n"
+                        L"  --video               拨号或接听前启用视频（通话中锁定）\n"
+                        L"  --video-cap-dev N     视频采集设备（-1 自动；设备编号以本机为准）\n"
                         L"  --video-rend-dev N    视频渲染设备（-2 自动）\n"
                         L"  --self-hotplug-ms N   自测：N 毫秒后向自己投递一次设备变更消息\n"
                         L"  --rtp-port N          RTP 起始端口（默认 14000）\n"
@@ -1245,7 +1274,7 @@ static void parse_args_from(int argc, char** argv)
                         L"  --auto-answer         来电自动接听\n"
                         L"  --null-audio          使用空声音设备（无声卡测试）\n"
                         L"  --hidden              不显示窗口\n"
-                        L"  --talk-ms N           通话多久后自动挂断（默认 5000）\n"
+                        L"  --talk-ms N           通话多久后自动挂断（默认 0，手动挂断）\n"
                         L"  --play-wav FILE       把 WAV 注入通话\n"
                         L"  --record FILE         把收到的音频录成 WAV\n"
                         L"  --log FILE            事件日志\n"
@@ -1292,6 +1321,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, LPWSTR cmdline, int show)
 
     InitializeCriticalSection(&g_log_cs);
     parse_args();
+    g_video_on = g_opt.video;
 
     // _SH_DENYWR：允许别的进程/编辑器同时读日志（fopen 默认独占，跑起来就 tail 不了）
     g_logfp = _fsopen(g_opt.log_path, "wb", _SH_DENYWR);
