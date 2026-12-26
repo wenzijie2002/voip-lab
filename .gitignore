@@ -19,3 +19,8 @@ logs/
 *.pcapng
 *.wav
 *.avi
+
+/deliverables/unified/win64/
+/deliverables/unified/vs2022/bin/
+/deliverables/unified/*.zip
+/deliverables/voip-win64-local.zip

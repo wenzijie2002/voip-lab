@@ -1205,6 +1205,10 @@ static void parse_args_from(int argc, char** argv)
     g_opt.local_port    = 15070;
     g_opt.rtp_port      = 14000;
     g_opt.talk_ms       = 0;
+#ifdef GUI_WITH_VIDEO
+    // Both video-capable editions open ready for a video call.
+    g_opt.video         = 1;
+#endif
     g_opt.video_cap_dev = -1;
     g_opt.video_rend_dev= -2;
     g_opt.self_hotplug_ms = 0;
@@ -1231,6 +1235,7 @@ static void parse_args_from(int argc, char** argv)
         else if (!strcmp(a, "--turn-user") && v) { strcpy_s(g_opt.turn_user, sizeof(g_opt.turn_user), v); ++i; }
         else if (!strcmp(a, "--turn-passwd") && v) { strcpy_s(g_opt.turn_pass, sizeof(g_opt.turn_pass), v); ++i; }
         else if (!strcmp(a, "--video")) { g_opt.video = 1; }
+        else if (!strcmp(a, "--audio")) { g_opt.video = 0; }
         else if (!strcmp(a, "--video-cap-dev") && v) { g_opt.video_cap_dev = atoi(v); ++i; }
         else if (!strcmp(a, "--video-rend-dev") && v) { g_opt.video_rend_dev = atoi(v); ++i; }
         else if (!strcmp(a, "--self-hotplug-ms") && v) { g_opt.self_hotplug_ms = atoi(v); ++i; }
@@ -1264,7 +1269,7 @@ static void parse_args_from(int argc, char** argv)
                         L"  --turn-srv HOST:PORT  TURN 服务器\n"
                         L"  --turn-user NAME      TURN 用户名\n"
                         L"  --turn-passwd PASS    TURN 密码\n"
-                        L"  --video               拨号或接听前启用视频（通话中锁定）\n"
+                        L"  --video / --audio     视频版默认开视频，--audio 切为语音\n"
                         L"  --video-cap-dev N     视频采集设备（-1 自动；设备编号以本机为准）\n"
                         L"  --video-rend-dev N    视频渲染设备（-2 自动）\n"
                         L"  --self-hotplug-ms N   自测：N 毫秒后向自己投递一次设备变更消息\n"

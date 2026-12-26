@@ -1,0 +1,9 @@
+#define ID_LOGIN 4100
+#define ID_USER 4101
+#define ID_HOST 4102
+#define ID_PORT 4103
+#define ID_NOTE 4104
+#define ID_HEADING 4105
+#define ID_SUB 4106
+#define ID_TIP 4107
+#define ID_TARGET 4108

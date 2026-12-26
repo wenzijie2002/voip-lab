@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{B47BA4B9-6907-4875-A455-687EC84784B3}</ProjectGuid>
+    <RootNamespace>VoIP</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Configuration)\</IntDir>
+    <TargetName>VoIP</TargetName>
+    <VideoRoot>$(ProjectDir)..\..\video\</VideoRoot>
+    <PJ>$(VideoRoot)pjproject-video\</PJ>
+    <SDL>$(VideoRoot)third_party\SDL2\SDL2-2.24.2\</SDL>
+    <FF>$(VideoRoot)third_party\ffmpeg6\ffmpeg-n6.1.3-win64-gpl-shared-6.1\</FF>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerCommandArguments>--video</LocalDebuggerCommandArguments>
+    <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <WarningLevel>Level3</WarningLevel>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;UNICODE;_UNICODE;PJ_WIN64=1;PJ_M_X86_64=1;_CRT_SECURE_NO_WARNINGS;GUI_WITH_VIDEO;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(PJ)pjlib\include;$(PJ)pjlib-util\include;$(PJ)pjmedia\include;$(PJ)pjnath\include;$(PJ)pjsip\include;$(SDL)include;$(FF)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreadedDLL</RuntimeLibrary>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation Condition="'$(Configuration)'=='Debug'">true</GenerateDebugInformation>
+      <AdditionalLibraryDirectories>$(PJ)lib;$(SDL)lib\x64;$(FF)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>libpjproject-x86_64-x64-vc14-$(Configuration).lib;SDL2.lib;avcodec.lib;avutil.lib;swscale.lib;swresample.lib;Iphlpapi.lib;dsound.lib;dxguid.lib;netapi32.lib;mswsock.lib;ws2_32.lib;odbc32.lib;odbccp32.lib;ole32.lib;oleaut32.lib;user32.lib;gdi32.lib;advapi32.lib;winmm.lib;shell32.lib;comctl32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\unified.cpp" />
+    <ClInclude Include="..\endpoint.h" />
+    <ClInclude Include="..\ids.h" />
+    <ClInclude Include="..\..\gui\src\ui_modern.h" />
+    <None Include="..\..\gui\src\guiua.cpp" />
+    <ResourceCompile Include="..\login.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CopyRuntime" AfterTargets="Build">
+    <ItemGroup>
+      <VideoDll Include="$(SDL)lib\x64\SDL2.dll;$(FF)bin\avcodec-60.dll;$(FF)bin\avutil-58.dll;$(FF)bin\swresample-4.dll;$(FF)bin\swscale-7.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VideoDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

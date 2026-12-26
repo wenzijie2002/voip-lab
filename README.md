@@ -2,7 +2,11 @@
 
 Windows x64 SIP 客户端，包含语音版、H.264 视频版和供实验使用的 Python SIP 注册代理。PJSIP 版本为 2.18。
 
-## 用运行包联调
+## 统一客户端
+
+双方使用同一个程序，输入不同的用户名和同一个 SIP 代理地址及端口，注册后直接拨对方用户名。统一版与经典版均默认开启视频，通话前可切换成纯语音。见 [统一版构建与启动](deliverables/unified/README.md)。
+
+## 用已发布的 v0.2.0 运行包联调
 
 v0.2.0 默认手动挂断。旧版 v0.1.0 两端务必加 `--talk-ms 0`。两人使用同一版本，在可信局域网内操作，代理不做鉴权。选择 Wi-Fi 或以太网 IPv4，避开回环和 VPN 虚拟网卡。先接好耳机与摄像头。视频模式在拨号或接听前选择，通话中锁定，需要切换请挂断重拨。仅语音时优先使用 guiua.exe。
 
@@ -44,7 +48,7 @@ tar.exe -xzf voip-baseline/pjproject-2.18.tar.gz -C voip-baseline
 Copy-Item deliverables/video/audio-config-site.h voip-baseline/pjproject-2.18/pjlib/include/pj/config_site.h
 $msbuild = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe'
 & $msbuild voip-baseline/pjproject-2.18/pjproject-vs14.sln /t:pjsua /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143
-python deliverables/gui/build.py
+python deliverables/gui/build.py --audio
 ```
 
 视频版使用独立的 PJSIP 源码树。将同一个源码包另行解压至 `deliverables/video/pjproject-video/`，复制 `deliverables/video/video-config-site.h` 到该树的 `pjlib/include/pj/config_site.h`。将 SDL2 2.24.2 VC 开发包解压到 `deliverables/video/third_party/SDL2/`，将 FFmpeg 6.1.3 Windows x64 GPL shared 开发包解压到 `deliverables/video/third_party/ffmpeg6/`。两个包都需要对应的头文件、导入库和运行 DLL。
