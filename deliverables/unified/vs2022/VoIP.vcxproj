@@ -29,6 +29,10 @@
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LocalDebuggerCommandArguments>--video</LocalDebuggerCommandArguments>
     <LocalDebuggerWorkingDirectory>$(OutDir)</LocalDebuggerWorkingDirectory>
+    <HostPython Condition="'$(HostPython)'=='' and Exists('$(UserProfile)\AppData\Local\Programs\Python\Python315\python.exe')">$(UserProfile)\AppData\Local\Programs\Python\Python315\python.exe</HostPython>
+    <HostPython Condition="'$(HostPython)'=='' and Exists('$(UserProfile)\AppData\Local\Programs\Python\Python314\python.exe')">$(UserProfile)\AppData\Local\Programs\Python\Python314\python.exe</HostPython>
+    <HostPython Condition="'$(HostPython)'=='' and Exists('$(UserProfile)\AppData\Local\Programs\Python\Python313\python.exe')">$(UserProfile)\AppData\Local\Programs\Python\Python313\python.exe</HostPython>
+    <HostPython Condition="'$(HostPython)'==''">python</HostPython>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -51,6 +55,10 @@
   <ItemGroup>
     <ClCompile Include="..\unified.cpp" />
     <ClInclude Include="..\endpoint.h" />
+    <ClInclude Include="..\local_server.h" />
+    <None Include="..\server_runtime.py" />
+    <None Include="..\host.py" />
+    <None Include="..\..\proxy\sipproxy.py" />
     <ClInclude Include="..\ids.h" />
     <ClInclude Include="..\..\gui\src\ui_modern.h" />
     <None Include="..\..\gui\src\guiua.cpp" />
@@ -62,5 +70,6 @@
       <VideoDll Include="$(SDL)lib\x64\SDL2.dll;$(FF)bin\avcodec-60.dll;$(FF)bin\avutil-58.dll;$(FF)bin\swresample-4.dll;$(FF)bin\swscale-7.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(VideoDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Exec Command="&quot;$(HostPython)&quot; -B -X utf8 &quot;$(ProjectDir)..\server_runtime.py&quot; &quot;$(OutDir).&quot;" />
   </Target>
 </Project>

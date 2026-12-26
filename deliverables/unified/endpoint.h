@@ -85,6 +85,7 @@ inline Error validate(wstring user, wstring host, wstring port, Account& out) {
 
 struct Route {
     char local[INET_ADDRSTRLEN]{};
+    char server[INET_ADDRSTRLEN]{};
     char uri[64]{};
     Error error{};
 };
@@ -114,10 +115,9 @@ inline Route resolve(const Account& a) {
              usable(local.sin_addr);
         closesocket(fd);
         if (!ok) continue;
-        char ip[INET_ADDRSTRLEN]{};
-        InetNtopA(AF_INET, &dest.sin_addr, ip, sizeof(ip));
+        InetNtopA(AF_INET, &dest.sin_addr, r.server, sizeof(r.server));
         InetNtopA(AF_INET, &local.sin_addr, r.local, sizeof(r.local));
-        sprintf_s(r.uri, "sip:%s:%d", ip, a.port);
+        sprintf_s(r.uri, "sip:%s:%d", r.server, a.port);
         break;
     }
     FreeAddrInfoW(list);

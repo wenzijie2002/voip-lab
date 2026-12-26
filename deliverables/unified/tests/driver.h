@@ -1,7 +1,7 @@
 // Compiled only into obj/test/test-client.exe. No mouse, visible forms, capture
 // devices or external hosts. Exercise the native edit controls and button handlers.
 namespace {
-bool first;
+bool first, integrated;
 wstring me, peer, serverPort, dropPort;
 int phase = 0;
 ULONGLONG since = 0;
@@ -73,9 +73,12 @@ void CALLBACK drive(HWND, UINT, UINT_PTR id, DWORD) {
     auto elapsed = GetTickCount64() - since;
     check(elapsed < 22000, "timeout");
     if (phase == 0) {
+        if (first && integrated && stage == Stage::StartingServer) click(IDOK);
         if (first && stage == Stage::Registering && elapsed > 350) click(IDOK);
         if (stage != Stage::Editing) return;
         check(first ? !hasError : hasError, "cancel / timeout");
+        check(!service.owns(), "cancel released owned service");
+        CheckDlgButton(login, ID_AUTO, BST_CHECKED);
         app_log("PASS retry");
         fields(serverPort.c_str());
         click(IDOK);
@@ -85,6 +88,15 @@ void CALLBACK drive(HWND, UINT, UINT_PTR id, DWORD) {
     if (phase == 1) {
         check(stage != Stage::Editing, "registration");
         if (stage != Stage::Calling) return;
+        check(service.owns() == (first && integrated), "correct service owner");
+        if (service.owns()) {
+            check(service.status() == local_sip::Status::Ready, "service ready");
+            check(readField(g_main).find(serverPort) != wstring::npos, "server address in title");
+            app_log("PASS hosted");
+        } else {
+            check(busyPort, "existing proxy reused");
+            app_log("PASS reused");
+        }
         check(g_reg_ok && !IsWindowVisible(g_main) && readField(g_edit_uri).empty(), "registered form");
         check(g_opt.local_port == 0 && g_opt.rtp_port == 0 && g_opt.null_audio, "automatic ports");
         check(readField(g_static_account) == endpoint::target(me), "account");
@@ -150,13 +162,38 @@ void testStart() {
     SetErrorMode(SEM_NOGPFAULTERRORBOX | SEM_FAILCRITICALERRORS);
     int argc;
     auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (argc != 4) ExitProcess(30);
+    if (argc != 4 && argc != 5) ExitProcess(30);
+    integrated = argc == 5 && !wcscmp(argv[4], L"host");
     first = !wcscmp(argv[1], L"lin");
     me = first ? L"lin" : L"1001";
     peer = first ? L"1001" : L"lin";
     serverPort = argv[2]; dropPort = argv[3]; LocalFree(argv);
     g_logfp = _fsopen("run.log", "wb", _SH_DENYWR);
     check(readField(GetDlgItem(login, ID_PORT)) == L"15060", "default port");
+    check(IsDlgButtonChecked(login, ID_AUTO) == BST_CHECKED, "automatic by default");
+    if (first) {
+        // Illustrative inputs for offline rendering only. Never submit this address.
+        SetDlgItemTextW(login, ID_USER, L"1001");
+        SetDlgItemTextW(login, ID_HOST, L"192.168.1.10");
+        renderForm();
+        SetDlgItemTextW(login, ID_HOST, L"");
+    }
+    click(ID_AUTO_LABEL);
+    check(!IsDlgButtonChecked(login, ID_AUTO), "opt out");
+    click(ID_LOCAL);
+    auto suggestion = readField(GetDlgItem(login, ID_HOST));
+    if (!suggestion.empty()) {
+        check(IsDlgButtonChecked(login, ID_AUTO), "local shortcut");
+        auto own = endpoint::resolve({L"lin", suggestion, 15060});
+        check(!own.error && local_sip::shouldHost(own, true), "selected IP belongs to this host");
+        app_log("PASS local address shortcut");
+    }
+    endpoint::Route local{};
+    strcpy_s(local.local, "192.168.1.10");
+    strcpy_s(local.server, "192.168.1.11");
+    check(!local_sip::shouldHost(local, true), "no remote launch");
+    strcpy_s(local.server, local.local);
+    check(local_sip::shouldHost(local, true) && !local_sip::shouldHost(local, false), "local or manual");
     endpoint::Account a;
     check(!endpoint::validate(L" lin ", L"localhost", L" 15060 ", a) && a.port == 15060 &&
           a.user == L"lin" && !endpoint::resolve(a).error, "host and trim");
@@ -175,11 +212,8 @@ void testStart() {
           !endpoint::server(L"sip:example.com") && !endpoint::username(L"name@host"),
           "malformed input");
     app_log("PASS input");
-    fields(dropPort.c_str());
-    if (first) {
-        message(DEFAULT_NOTE);
-        renderForm();
-    }
+    fields(first && integrated ? serverPort.c_str() : dropPort.c_str());
+    CheckDlgButton(login, ID_AUTO, first && integrated ? BST_CHECKED : BST_UNCHECKED);
     click(IDOK);
     since = GetTickCount64();
     SetTimer(nullptr, 0, 100, drive);

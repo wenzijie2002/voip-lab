@@ -5,5 +5,7 @@
 #define ID_NOTE 4104
 #define ID_HEADING 4105
 #define ID_SUB 4106
-#define ID_TIP 4107
+#define ID_AUTO 4107
 #define ID_TARGET 4108
+#define ID_LOCAL 4109
+#define ID_AUTO_LABEL 4110

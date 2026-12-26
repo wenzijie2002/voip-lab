@@ -4,6 +4,7 @@
 #include <future>
 #include <chrono>
 #include "endpoint.h"
+#include "local_server.h"
 #define wWinMain LegacyGuiEntry
 #include "../gui/src/guiua.cpp"
 #undef wWinMain
@@ -13,12 +14,16 @@ using std::wstring;
 constexpr UINT_PTR POLL = 71;
 constexpr DWORD WAIT_MS = 12000;
 constexpr wchar_t VOIP_CLASS[] = L"UnifiedVoipCall";
-constexpr wchar_t DEFAULT_NOTE[] = L"请使用不同的用户名，双方填写相同的服务器地址和端口。";
+constexpr wchar_t DEFAULT_NOTE[] = L"一人点“使用本机地址”，另一人填写对方提供的地址。";
 constexpr wchar_t DIAL_HINT[] = L"输入对方用户名，按 Enter 或点击拨号。";
-enum class Stage { Editing, Resolving, Registering, Calling };
+enum class Stage { Editing, Resolving, StartingServer, Registering, Calling };
 Stage stage = Stage::Editing;
 endpoint::Account account;
 std::future<endpoint::Route> routeResult;
+local_sip::Service service;
+endpoint::Route selectedRoute;
+bool busyPort = false;
+constexpr UINT_PTR CHECK_SERVICE = 72;
 DWORD started = 0;
 HWND login = nullptr;
 HFONT heading = nullptr;
@@ -55,8 +60,10 @@ void stopSession(bool registered) {
 void editing(endpoint::Error err) {
     KillTimer(login, POLL);
     stopSession(false);
+    service.stop();
     stage = Stage::Editing;
-    for (int id : {ID_USER, ID_HOST, ID_PORT, IDOK}) EnableWindow(GetDlgItem(login, id), TRUE);
+    for (int id : {ID_USER, ID_HOST, ID_PORT, ID_LOCAL, ID_AUTO, ID_AUTO_LABEL, IDOK})
+        EnableWindow(GetDlgItem(login, id), TRUE);
     SetDlgItemTextW(login, IDOK, L"注册并进入");
     InvalidateRect(login, nullptr, TRUE);
     message(err.text, err.field != 0);
@@ -74,7 +81,9 @@ void submit() {
                                   readField(GetDlgItem(login, ID_PORT)), account);
     if (err) { editing(err); return; }
     stage = Stage::Resolving;
-    for (int id : {ID_USER, ID_HOST, ID_PORT, IDOK}) EnableWindow(GetDlgItem(login, id), FALSE);
+    busyPort = false;
+    for (int id : {ID_USER, ID_HOST, ID_PORT, ID_LOCAL, ID_AUTO, ID_AUTO_LABEL, IDOK})
+        EnableWindow(GetDlgItem(login, id), FALSE);
     message(L"正在选择连接服务器的本地网卡…");
     try {
         routeResult = std::async(std::launch::async, endpoint::resolve, account);
@@ -109,7 +118,8 @@ void startSession(const endpoint::Route& route) {
     stage = Stage::Registering;
     SetDlgItemTextW(login, IDOK, L"取消注册");
     EnableWindow(GetDlgItem(login, IDOK), TRUE);
-    message(L"正在注册… 请确认服务器已启动。");
+    message(service.owns() ? L"本机 SIP 服务器已启动，正在注册…" :
+            busyPort ? L"本机端口已占用，正在尝试向现有服务注册…" : L"正在连接 SIP 服务器并注册…");
     app_log("统一客户端：本机 %s，服务器 %s", route.local, route.uri);
     pj_status_t status = ua_init();
     uaStarted = pjsua_get_state() != PJSUA_STATE_NULL;
@@ -143,6 +153,15 @@ void dial() {
 }
 
 LRESULT CALLBACK callWindow(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_TIMER && wp == CHECK_SERVICE) {
+        if (service.status() != local_sip::Status::Ready) {
+            KillTimer(w, CHECK_SERVICE);
+            SetWindowTextW(w, L"VoIP 统一客户端 · 本机服务已停止");
+            SetDlgItemTextW(w, ID_TARGET, L"本机 SIP 服务器已停止，请重新打开客户端并注册。");
+            app_log("本机 SIP 服务器异常退出，请重新注册。");
+        }
+        return 0;
+    }
     if (msg == WM_COMMAND && LOWORD(wp) == IDC_DIAL) { dial(); return 0; }
     if (msg == WM_CREATE) {
         auto result = WndProc(w, msg, wp, lp);
@@ -169,6 +188,16 @@ void openCallWindow() {
         return;
     }
     stage = Stage::Calling;
+    if (service.owns()) {
+        wchar_t title[128]{};
+        swprintf_s(title, L"VoIP 统一客户端 · 本机 SIP 服务器 %hs:%d", selectedRoute.server, account.port);
+        SetWindowTextW(w, title);
+        SetTimer(w, CHECK_SERVICE, 1000, nullptr);
+        app_log("本机正在提供 SIP 服务 %s:%d。队友请填写此地址和端口。关闭本窗口将停止服务。",
+                selectedRoute.server, account.port);
+    } else if (busyPort) {
+        app_log("已连接本机现有 SIP 服务，关闭本窗口不影响服务器。");
+    }
     DestroyWindow(login);
     login = nullptr;
     if (!hidden) {
@@ -183,9 +212,34 @@ void openCallWindow() {
 void poll() {
     if (stage == Stage::Resolving) {
         if (routeResult.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return;
-        auto r = routeResult.get();
-        if (r.error) { editing(r.error); return; }
-        startSession(r);
+        selectedRoute = routeResult.get();
+        if (selectedRoute.error) { editing(selectedRoute.error); return; }
+        if (!local_sip::shouldHost(selectedRoute, IsDlgButtonChecked(login, ID_AUTO) == BST_CHECKED)) {
+            startSession(selectedRoute);
+            return;
+        }
+        if (!service.launch(selectedRoute, account.port)) {
+            editing({ID_HOST,L"无法启动本机服务。请完整解压运行包，或取消勾选以连接已有服务器。"});
+            return;
+        }
+        stage = Stage::StartingServer;
+        started = GetTickCount();
+        message(L"正在启动本机 SIP 服务器…");
+        SetDlgItemTextW(login, IDOK, L"取消注册");
+        EnableWindow(GetDlgItem(login, IDOK), TRUE);
+        return;
+    }
+    if (stage == Stage::StartingServer) {
+        auto status = service.status();
+        if (status == local_sip::Status::Starting && GetTickCount() - started < 8000) return;
+        if (status == local_sip::Status::Busy) {
+            service.stop();
+            busyPort = true;
+        } else if (status != local_sip::Status::Ready) {
+            editing({ID_HOST,L"本机 SIP 服务启动失败。请检查地址、端口及运行包内的 server 目录。"});
+            return;
+        }
+        startSession(selectedRoute);
         return;
     }
     if (stage != Stage::Registering) return;
@@ -202,8 +256,10 @@ void poll() {
             return;
         }
     }
-    if (GetTickCount() - started >= WAIT_MS)
-        editing({ID_HOST, L"12 秒内未收到注册确认。请核对代理地址、UDP 端口和网络。"});
+    if (GetTickCount() - started >= WAIT_MS) {
+        if (busyPort) editing({ID_PORT, L"本机端口占用或受限，未收到 SIP 注册确认。请换一个端口。"});
+        else editing({ID_HOST, L"12 秒内未收到注册确认。请核对服务器地址、UDP 端口和网络。"});
+    }
 }
 
 // Keep single-line editing and keyboard navigation while centering text in a
@@ -275,10 +331,12 @@ INT_PTR CALLBACK form(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         SendDlgItemMessageW(w, ID_USER, EM_SETCUEBANNER, TRUE, (LPARAM)L"例如 lin 或 1001");
         SendDlgItemMessageW(w, ID_HOST, EM_SETCUEBANNER, TRUE, (LPARAM)L"IPv4 地址或主机名");
         SetDlgItemTextW(w, ID_PORT, L"15060");
+        CheckDlgButton(w, ID_AUTO, BST_CHECKED);
         message(DEFAULT_NOTE);
         return TRUE;
     }
     case WM_CTLCOLORDLG: return (INT_PTR)background;
+    case WM_CTLCOLORBTN:
     case WM_CTLCOLORSTATIC:
     case WM_CTLCOLOREDIT: {
         HDC dc = (HDC)wp;
@@ -291,6 +349,15 @@ INT_PTR CALLBACK form(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_DRAWITEM: {
         auto b = reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+        if (b->CtlID == ID_LOCAL) {
+            RECT r = b->rcItem;
+            ui_fill(b->hDC, r, C_BG);
+            ui_text(b->hDC, L"使用本机地址", r,
+                    (b->itemState & ODS_DISABLED) ? C_SUB : RGB(115,175,255),
+                    (HFONT)SendMessageW(w, WM_GETFONT, 0, 0), DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+            if (b->itemState & ODS_FOCUS) DrawFocusRect(b->hDC, &r);
+            return TRUE;
+        }
         if (b->CtlID != IDOK) return FALSE;
         RECT r = b->rcItem;
         ui_fill(b->hDC, r, C_BG);
@@ -303,8 +370,27 @@ INT_PTR CALLBACK form(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     case WM_COMMAND:
+        if (stage == Stage::Editing && LOWORD(wp) == ID_LOCAL && HIWORD(wp) == BN_CLICKED) {
+            auto ip = local_sip::suggestedAddress();
+            if (ip.empty()) {
+                message(L"未找到局域网地址。请手动填写本机 IPv4，同机测试可用 127.0.0.1。", true);
+            } else {
+                SetDlgItemTextW(w, ID_HOST, ip.c_str());
+                CheckDlgButton(w, ID_AUTO, BST_CHECKED);
+                message(L"请确认地址属于联调网卡。注册后，把上面的地址和端口发给队友。");
+            }
+            return TRUE;
+        }
+        if (stage == Stage::Editing && (LOWORD(wp) == ID_AUTO || LOWORD(wp) == ID_AUTO_LABEL)
+            && HIWORD(wp) == BN_CLICKED) {
+            if (LOWORD(wp) == ID_AUTO_LABEL)
+                CheckDlgButton(w, ID_AUTO, IsDlgButtonChecked(w, ID_AUTO) ? BST_UNCHECKED : BST_CHECKED);
+            message(IsDlgButtonChecked(w, ID_AUTO) ? DEFAULT_NOTE : L"仅连接已有服务器，不在本机启动服务。");
+            return TRUE;
+        }
         if (LOWORD(wp) == IDOK && HIWORD(wp) == BN_CLICKED) {
-            if (stage == Stage::Registering) editing({0,L"已取消。可以修改设置后再次注册。"});
+            if (stage == Stage::Registering || stage == Stage::StartingServer)
+                editing({0,L"已取消。可以修改设置后再次注册。"});
             else submit();
             return TRUE;
         }
@@ -366,6 +452,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR args, int) {
     }
     if (routeResult.valid()) routeResult.wait();
     stopSession(stage == Stage::Calling);
+    service.stop();
     if (g_logfp) fclose(g_logfp);
     DeleteCriticalSection(&g_log_cs);
     WSACleanup();

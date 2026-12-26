@@ -28,16 +28,23 @@ class TestProxy(SipProxy):
 
 
 def main():
+    integrated = "--host" in sys.argv
     root = HERE / "obj" / datetime.now().strftime("loop-%Y%m%d-%H%M%S")
     root.mkdir(parents=True)
     print("Logs", root, flush=True)
     exe = HERE / "obj/test/test-client.exe"
-    proxy = TestProxy("127.0.0.1", 0, "example.com", str(root/"proxy.jsonl"), False)
-    proxy.output = root
-    proxy.port = proxy.sock.getsockname()[1]
-    threading.Thread(target=proxy.run, daemon=True).start()
     drop = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     drop.bind(("127.0.0.1", 0))
+    if integrated:
+        # Reserve an unused port only long enough to discover its number.
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            port = probe.getsockname()[1]
+    else:
+        proxy = TestProxy("127.0.0.1", 0, "example.com", str(root/"proxy.jsonl"), False)
+        proxy.output = root
+        port = proxy.port = proxy.sock.getsockname()[1]
+        threading.Thread(target=proxy.run, daemon=True).start()
     users = {"lin": 440, "1001": 660}
     clients = {}
 
@@ -51,16 +58,18 @@ def main():
             home.mkdir()
             make_tone(home/"tone.wav", frequency)
             clients[user] = subprocess.Popen(
-                [str(exe), user, str(proxy.port), str(drop.getsockname()[1])], cwd=home,
+                [str(exe), user, str(port), str(drop.getsockname()[1]),
+                 *(["host"] if integrated else [])], cwd=home,
                 creationflags=subprocess.CREATE_NO_WINDOW)
         end = time.monotonic() + 32
         while not all("PASS registered" in log(u) for u in users):
             if time.monotonic() > end or any(p.poll() is not None for p in clients.values()):
                 raise RuntimeError("startup failed")
             time.sleep(.1)
-        assert len(proxy.loc) == 2 and len({entry["port"] for entry in proxy.loc.values()}) == 2
-        print("Connected to", proxy.port, "local SIP ports", {k: v["port"] for k,v in proxy.loc.items()},flush=True)
-        for user in users:
+        if not integrated:
+            assert len(proxy.loc) == 2 and len({entry["port"] for entry in proxy.loc.values()}) == 2
+        print("Connected to", port, "hosted by client" if integrated else "external proxy",flush=True)
+        for user in ([] if integrated else users):
             offer = (root / f"offer-{proxy.loc[user]['port']}.sdp").read_text()
             media = {p[0]:int(p[1]) for ln in offer.splitlines() if ln.startswith("m=")
                      for p in [ln[2:].split()]}
@@ -71,6 +80,7 @@ def main():
         for user, client in clients.items():
             assert client.wait(timeout=18) == 0
             s = log(user)
+            assert ("PASS hosted" if integrated and user == "lin" else "PASS reused") in s
             assert all("PASS "+t in s for t in ("input", "retry", "registered", "video default", "finished"))
             assert s.count("PASS established") == 2
             assert s.count("音频文件注入通话") >= 2
@@ -85,6 +95,12 @@ def main():
                         windows.append(i / rate)
                 assert len(windows) >= 7, (user, n, windows)
                 print(f"PASS {user} call {n}: received {other} Hz in {len(windows)} windows")
+        if integrated:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                probe.bind(("127.0.0.1", port))
+            print("PASS hosted proxy, existing service reused, port released on exit",port)
+            return
         events = [json.loads(row) for row in (root/"proxy.jsonl").read_text(encoding="utf-8").splitlines()]
         requests = {row["ruri"] for row in events if row.get("method") == "INVITE" and row["kind"] == "forward"}
         assert requests == {"sip:lin@example.com", "sip:1001@example.com"}, requests

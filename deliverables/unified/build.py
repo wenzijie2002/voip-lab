@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 DELIV = HERE.parent
 sys.path.insert(0, str(DELIV / "gui"))
 from build import find_toolchain, find_dir, SYS_LIBS
+from server_runtime import bundle
 
 FILES = ["SDL2.dll", "avcodec-60.dll", "avutil-58.dll", "swscale-7.dll",
          "swresample-4.dll", "vcruntime140.dll", "vcruntime140_1.dll",
@@ -44,7 +45,11 @@ def main():
     env["PATH"] = f"{cl.parent};{rc};" + env["PATH"]
 
     def run(cmd):
-        subprocess.run(cmd, cwd=HERE, env=env, creationflags=subprocess.CREATE_NO_WINDOW, check=True)
+        result = subprocess.run(cmd, cwd=HERE, env=env, creationflags=subprocess.CREATE_NO_WINDOW,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.stdout:
+            print(result.stdout.decode("mbcs", errors="replace"))
+        result.check_returncode()
 
     run([rc/"rc.exe", "/nologo", "/c65001", "/fo", temp/"login.res", "login.rc"])
     run([cl, "/nologo", "/EHsc", "/std:c++17", "/MD", "/O2", "/utf-8", "/W3",
@@ -66,12 +71,12 @@ def main():
     if not dlls:
         sys.exit("Missing Visual Studio 2022 x64 VC143 redistributable files")
     (out/"msvcp140.dll").write_bytes(dlls[-1].read_bytes())
+    helper_files = bundle(out)
     print("Built", out / exe)
     if not args.test:
-        (out / "sipproxy.py").write_bytes((DELIV/"proxy/sipproxy.py").read_bytes())
         (out / "使用说明.txt").write_bytes((HERE/"使用说明.txt").read_bytes())
         with zipfile.ZipFile(HERE/"VoIP-unified-win64.zip", "w", zipfile.ZIP_DEFLATED) as z:
-            for name in [exe, *FILES, "msvcp140.dll", "sipproxy.py", "使用说明.txt"]:
+            for name in [exe, *FILES, "msvcp140.dll", *helper_files, "使用说明.txt"]:
                 z.write(out/name, name)
 
 
