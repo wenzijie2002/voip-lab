@@ -4,6 +4,10 @@ Windows x64 SIP 客户端，包含语音版、H.264 视频版和供实验使用�
 
 ## 统一客户端
 
+**直接运行**　从 [v0.3.0](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.0) 下载 VoIP-unified-win64.zip，完整解压后运行 VoIP.exe。
+
+**源码构建**　双击根目录 build-voip.cmd，或执行 `.\build-voip.cmd Both` 同时准备 Debug 和 Release。见[环境与离线构建说明](deliverables/unified/README.md)。
+
 本分支构建的统一版默认勾选“自动启动 SIP 服务器”。一人点“使用本机地址”并注册，另一人填入相同的服务器地址和端口，使用不同的用户名注册。双方直接拨对方用户名即可。运行包已带代理运行环境，无需另装 Python 或手动启动代理。提供服务的客户端需保持运行。统一版与经典版均默认开启视频，通话前可切换成纯语音。见 [统一版构建与启动](deliverables/unified/README.md)。
 
 ## 用已发布的 v0.2.0 运行包联调
@@ -39,7 +43,7 @@ $calleeIp = '192.168.1.11'
 
 注册前在 B 的实际网卡开始抓包，A 如需记录本机到代理的流量还要同时抓回环。看到两端注册成功再拨号，分别确认双向语音、视频、挂断并反向呼叫（B 的目标改为 sip:a@example.com）。退出后保存抓包与日志。客户端加 --log A-audio.log 等参数区分每轮，默认日志会覆盖。
 
-## 从源码构建
+## 经典版手动构建
 
 需要 VS2022 的 C++ 桌面开发工作负载、Windows SDK 和 Python 3。从仓库根目录在 PowerShell 解包和构建语音版。把 MSBuild 路径中的 `Community` 换成实际安装版本。
 

@@ -1,6 +1,26 @@
 # VoIP 统一客户端
 
-完成下方构建后，运行包在 `VoIP-unified-win64.zip`。完整解压后打开 `VoIP.exe`，本机已解压版本位于 `win64/`。配置和通话步骤见 [使用说明](使用说明.txt)。
+## 一键构建
+
+只想通话时，在 [v0.3.0](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.0) 下载 `VoIP-unified-win64.zip`，解压运行 VoIP.exe。Source code 和 voip-sdk-v1.zip 供开发使用。
+
+开发环境需要 Windows x64、VS 2022 的 C++ 桌面开发组件、v143、Windows SDK 和 python.org 的 x64 CPython 3.13 至 3.15。安装位置特殊时将 VOIP_PYTHON_HOME 设为含 python.exe 的目录。建议把仓库解压到较短的本地路径。
+
+在仓库根目录双击 `build-voip.cmd` 默认生成 Release。PowerShell 也可按需选择以下命令。
+
+```powershell
+.\build-voip.cmd Release
+.\build-voip.cmd Debug
+.\build-voip.cmd Both
+```
+
+首次构建从私库读取固定版本的 SDL2 和 FFmpeg 开发包，用 SHA-256 校验，再解压仓库自带的 PJSIP 并编译所选配置。自动下载只使用 Git 中已有的 GitHub 凭据。离线或下载失败时，从上述 Release 手动下载 `voip-sdk-v1.zip`，原样放到 `deliverables/unified/` 再运行。已有依赖冲突时先备份，或使用新的源码目录。
+
+- Release 同时生成 `deliverables/unified/VoIP-unified-win64.zip`，可整包交给另一台电脑。Debug 只供安装开发环境的本机调试。
+- MSBuild 实时显示文件名，日志追加到 `deliverables/unified/build-Release.log` 或 `build-Debug.log`。失败时先看第一处 error。再次运行会复用已编译的依赖。
+- VS 用户先运行 `.\build-voip.cmd Both` 再用 VoIP.sln 切换配置。仅准备依赖可追加 `--deps-only`。无人值守时设环境变量 VOIP_NO_PAUSE=1。
+
+
 
 ## 两台电脑直接联调
 
@@ -24,7 +44,7 @@
 - 两端启动的是相同二进制。SIP 和 RTP 绑定端口传入 0，由系统和 PJMEDIA 分配空闲端口。分析抓包时读取 REGISTER 的 Contact 和每通电话的 SDP，不能套用旧端口号。
 - 已登录用户可直接拨对方用户名，也可以使用 `sip:用户名@example.com`。统一入口使用代理注册模式，保留原始客户端供无代理或特殊网络参数场景使用。
 
-## 重新构建
+## 旧版手动构建与回环测试（可选）
 
 在工作区根目录使用 Windows x64、VS 2022 C++ 生成工具、Windows SDK 和 python.org 提供的 Windows x64 CPython 3.13 至 3.15。若无法自动检测安装位置，可将 VOIP_PYTHON_HOME 指向该 Python 的安装根目录，VS 工程可用 HostPython 属性指定构建时的解释器。需要已经编译的视频版 PJSIP 2.18 及 SDL2、FFmpeg 6 开发包。请先按[根目录说明](../../README.md)准备视频依赖。从私库 v0.2.0 Release 下载 voip-win64.zip 并另存为 deliverables/voip-win64-local.zip，保留压缩格式。默认从 `deliverables/voip-win64-local.zip` 取原有运行库和许可证。也可用 `--video-dir` 和 `--runtime` 指向兼容的视频构建目录及 v0.2.0 运行包。
 

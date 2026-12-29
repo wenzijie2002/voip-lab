@@ -24,7 +24,7 @@ if not os.path.exists(sln):
     sys.exit("找不到解决方案：%s" % sln)
 
 cmd = [msb, sln, "/t:pjsua", "/p:Configuration=Release", "/p:Platform=x64",
-       "/p:PlatformToolset=v143", "/m:1", "/nr:false", "/p:MultiProcessorCompilation=true", "/nologo", "/v:m", "/clp:Summary;ErrorsOnly;WarningsOnly"]
+       "/p:PlatformToolset=v143", "/m:1", "/nr:false", "/p:MultiProcessorCompilation=true", "/nologo", "/v:m", "/clp:Summary"]
 
 print("MSBuild:", msb)
 print("Solution:", sln)
@@ -44,9 +44,15 @@ for k, v in os.environ.items():
 print("传入环境变量 %d 个（已去重、去代理）" % len(clean))
 
 t0 = time.time()
-with open(LOG, "wb") as f:
-    p = subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT,
-                       creationflags=CNW, env=clean)
+print("正在构建视频库，详细日志同步保存到", LOG, flush=True)
+with open(LOG, "wb") as f, subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        creationflags=CNW, env=clean) as p:
+    for line in p.stdout:
+        f.write(line)
+        f.flush()
+        sys.stdout.buffer.write(line)
+        sys.stdout.buffer.flush()
 print("返回码 %d，耗时 %.1f s" % (p.returncode, time.time() - t0))
 
 exe = os.path.join(TREE, "pjsip-apps", "bin", "pjsua-x86_64-x64-vc14-Release.exe")

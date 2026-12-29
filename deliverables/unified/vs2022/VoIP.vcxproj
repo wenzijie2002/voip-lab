@@ -65,6 +65,10 @@
     <ResourceCompile Include="..\login.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CheckVideoDependencies" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(PJ)lib\libpjproject-x86_64-x64-vc14-$(Configuration).lib') or !Exists('$(FF)include\libavcodec\avcodec.h') or !Exists('$(SDL)include\SDL.h')"
+           Text="Missing $(Configuration) video dependencies. Run build-voip.cmd $(Configuration) --deps-only from the repository root, then rebuild." />
+  </Target>
   <Target Name="CopyRuntime" AfterTargets="Build">
     <ItemGroup>
       <VideoDll Include="$(SDL)lib\x64\SDL2.dll;$(FF)bin\avcodec-60.dll;$(FF)bin\avutil-58.dll;$(FF)bin\swresample-4.dll;$(FF)bin\swscale-7.dll" />
