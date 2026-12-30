@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """编译 GUI 客户端。
 
-    python build.py            -> guiua.exe        （音频版，链基线静态库）
-    python build.py --video    -> guiua-video.exe  （视频版，链带 SDL/FFmpeg 的静态库）
+    python build.py            -> guiua-video.exe  （默认视频版，也可显式加 --video）
+    python build.py --audio    -> guiua.exe        （纯音频版，链基线静态库）
 
 视频版会把 SDL2.dll 与 FFmpeg 的 DLL 一并拷到本目录，运行时需要它们。
 """
@@ -19,7 +19,7 @@ PJ_BASE = os.path.join(os.path.dirname(DELIV), "voip-baseline", "pjproject-2.18"
 PJ_VIDEO = os.path.join(DELIV, "video", "pjproject-video")
 TP = os.path.join(DELIV, "video", "third_party")
 
-VIDEO = "--video" in sys.argv
+VIDEO = "--audio" not in sys.argv
 PJ = PJ_VIDEO if VIDEO else PJ_BASE
 OBJ = os.path.join(HERE, "obj")
 OUT = os.path.join(HERE, "guiua-video.exe" if VIDEO else "guiua.exe")
@@ -57,6 +57,8 @@ def find_toolchain():
 
 def main():
     sys.stdout.reconfigure(errors="replace")
+    if "--audio" in sys.argv and "--video" in sys.argv:
+        sys.exit("--audio 和 --video 只能选一个")
     if "--clean" in sys.argv and os.path.isdir(OBJ):
         shutil.rmtree(OBJ)
     os.makedirs(OBJ, exist_ok=True)

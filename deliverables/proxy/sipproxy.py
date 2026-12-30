@@ -107,7 +107,7 @@ def branch_of(via_value):
 # ----------------------------------------------------------------- 代理本体
 
 class SipProxy:
-    def __init__(self, ip, port, domain, logpath, verbose=True):
+    def __init__(self, ip, port, domain, logpath, verbose=True, *, exclusive=False):
         self.ip = ip
         self.port = port
         self.domain = domain
@@ -117,8 +117,14 @@ class SipProxy:
         self.txns = {}         # branch(ours) -> dict(addr, method, callid, created)
         self.lock = threading.Lock()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind((ip, port))
+        try:
+            # The integrated Windows host must never steal another proxy's port.
+            opt = socket.SO_EXCLUSIVEADDRUSE if exclusive else socket.SO_REUSEADDR
+            self.sock.setsockopt(socket.SOL_SOCKET, opt, 1)
+            self.sock.bind((ip, port))
+        except OSError:
+            self.sock.close()
+            raise
         self.logf = open(logpath, "a", encoding="utf-8") if logpath else None
         self.stats = {"register": 0, "invite": 0, "bye": 0, "ack": 0, "other": 0,
                       "responses": 0, "not_found": 0}

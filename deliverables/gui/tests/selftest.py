@@ -540,7 +540,7 @@ def main():
     args = ap.parse_args()
 
     if not EXE.exists():
-        sys.exit("找不到 guiua.exe，请先运行 build.py")
+        sys.exit("找不到 guiua.exe，请先运行 build.py --audio")
 
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     logdir = GUI_DIR / "logs" / stamp

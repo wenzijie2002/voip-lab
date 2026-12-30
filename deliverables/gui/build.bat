@@ -1,5 +1,5 @@
 @echo off
-rem Build guiua.exe. This is only a wrapper around build.py, which locates
+rem Build guiua-video.exe by default, or guiua.exe with --audio. build.py locates
 rem the MSVC compiler and Windows SDK by itself (no vcvars64.bat needed).
 setlocal
 set HERE=%~dp0

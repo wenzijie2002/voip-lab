@@ -112,9 +112,9 @@ static void ui_create(HWND hwnd)
 
     /* 视频区：远端大画面 + 右下角本地小窗 */
     /* 注意：不要用 SS_BLACKRECT——它取系统"窗口边框色"，深色主题下是灰的 */
-    g_video_panel = make_ctrl(L"STATIC", L"", SS_LEFT,
+    g_video_panel = make_ctrl(L"STATIC", L"", SS_LEFT | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                               24, 80, 604, 344, IDC_VIDEO_PANEL);
-    g_preview_panel = make_ctrl(L"STATIC", L"", SS_LEFT,
+    g_preview_panel = make_ctrl(L"STATIC", L"", SS_LEFT | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
                                 448, 300, 160, 112, IDC_PREVIEW);
     ShowWindow(g_preview_panel, SW_HIDE);
 
@@ -231,7 +231,6 @@ static void ui_paint(HWND hwnd)
     GetWindowTextW(g_static_reg, regt, 64);
     HBRUSH dot = CreateSolidBrush(g_reg_ok ? C_GREEN : RGB(150, 120, 60));
     RECT d = {652, 90, 660, 98};
-    HGDIOBJ ob2 = SelectObject(dc, dot);
     HBRUSH oldb = (HBRUSH)SelectObject(dc, dot);
     Ellipse(dc, d.left, d.top, d.right, d.bottom);
     SelectObject(dc, oldb);
@@ -254,7 +253,11 @@ static HBRUSH ui_ctlcolor(UINT msg, HDC dc, HWND ctl)
             return g_br_black;
         }
         SetTextColor(dc, C_TEXT);
-        return (HBRUSH)GetStockObject(HOLLOW_BRUSH);
+        // Labels must erase the previous text without relying on a parent repaint.
+        const COLORREF bg = ctl == g_edit_log ? RGB(32, 34, 38) : C_CARD;
+        SetBkColor(dc, bg);
+        SetDCBrushColor(dc, bg);
+        return (HBRUSH)GetStockObject(DC_BRUSH);
     }
     SetTextColor(dc, C_TEXT);
     SetBkColor(dc, RGB(32, 34, 38));
