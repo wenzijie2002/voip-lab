@@ -2,7 +2,7 @@
 
 ## 一键构建
 
-只想通话时，在 [v0.3.0](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.0) 下载 `VoIP-unified-win64.zip`，解压运行 VoIP.exe。Source code 和 voip-sdk-v1.zip 供开发使用。
+只想通话时，在 [v0.3.1](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.1) 下载 `VoIP-unified-win64.zip`，解压运行 VoIP.exe。Source code 和 voip-sdk-v1.zip 供开发使用。
 
 开发环境需要 Windows x64、VS 2022 的 C++ 桌面开发组件、v143、Windows SDK 和 python.org 的 x64 CPython 3.13 至 3.15。安装位置特殊时将 VOIP_PYTHON_HOME 设为含 python.exe 的目录。建议把仓库解压到较短的本地路径。
 

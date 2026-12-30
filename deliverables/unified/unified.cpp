@@ -176,7 +176,7 @@ LRESULT CALLBACK callWindow(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 
 void openCallWindow() {
     KillTimer(login, POLL);
-    DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+    DWORD style = WS_CLIPCHILDREN | WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     RECT rc{0,0,UI_W,UI_H};
     AdjustWindowRectEx(&rc, style, FALSE, 0);
     HWND w = CreateWindowExW(0, VOIP_CLASS, L"VoIP 统一客户端", style,

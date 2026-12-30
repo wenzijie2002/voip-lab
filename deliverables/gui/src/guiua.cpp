@@ -610,6 +610,7 @@ static void unembed_video(void)
         ShowWindow(g_embedded_video, SW_HIDE);
     }
     g_embedded_video = NULL;
+    if (g_video_panel) InvalidateRect(g_video_panel, NULL, TRUE);
 }
 
 
@@ -768,8 +769,25 @@ static void on_cam_change(void)
     }
 }
 
+// Poll media state without forcing a paint of every child on every tick.
+static bool update_label(HWND control, const wchar_t* value)
+{
+    if (!control) return false;
+    wchar_t old[512] = {};
+    GetWindowTextW(control, old, _countof(old));
+    if (wcscmp(old, value) == 0) return false;
+    return SetWindowTextW(control, value) != FALSE;
+}
+
+static void update_enabled(HWND control, bool enabled)
+{
+    if (control && !!IsWindowEnabled(control) != enabled)
+        EnableWindow(control, enabled);
+}
+
 static void refresh_ui(void)
 {
+    const int old_reg = g_reg_ok;
     wchar_t buf[512];
     static pjsua_call_id cap_done = -1;
 
@@ -779,7 +797,10 @@ static void refresh_ui(void)
         else
             swprintf_s(buf, 512, L"sip:%hs@%hs:%d", g_opt.user[0] ? g_opt.user : "gui",
                        g_opt.ip[0] ? g_opt.ip : "127.0.0.1", g_opt.local_port);
-        SetWindowTextW(g_static_account, buf);
+        if (update_label(g_static_account, buf)) {
+            const RECT chip = {660, 16, 984, 46};
+            InvalidateRect(g_main, &chip, FALSE);
+        }
 
         wchar_t wreg[128] = L"注册：未注册";
         g_reg_ok = 0;
@@ -800,11 +821,11 @@ static void refresh_ui(void)
                 }
             }
         }
-        SetWindowTextW(g_static_reg, wreg);
+        update_label(g_static_reg, wreg);
 
         if (g_opt.proxy[0]) swprintf_s(buf, 512, L"代理 %hs", g_opt.proxy);
         else swprintf_s(buf, 512, L"直连模式（无代理）");
-        SetWindowTextW(g_static_proxy, buf);
+        update_label(g_static_proxy, buf);
     }
 
     int vid_active = 0, vid_cnt = 0;
@@ -816,7 +837,7 @@ static void refresh_ui(void)
             cp_pjstr(&ci.state_text, st_text, sizeof(st_text));
             widen(st_text, wst, 128);
             swprintf_s(buf, 512, L"%s · %s %d", state_zh(ci.state), wst, (int)ci.last_status);
-            SetWindowTextW(g_static_status, buf);
+            update_label(g_static_status, buf);
 
             for (unsigned i = 0; i < ci.media_cnt; ++i) {
                 if (ci.media[i].type == PJMEDIA_TYPE_VIDEO) {
@@ -829,11 +850,11 @@ static void refresh_ui(void)
                            vid_active ? L"收发中" : L"未激活");
             else
                 swprintf_s(buf, 512, L"音频 %s", media_text(ci.media_status));
-            SetWindowTextW(g_static_media, buf);
+            update_label(g_static_media, buf);
 
             swprintf_s(buf, 512, L"通话时长 %02d:%02d",
                        (int)ci.connect_duration.sec / 60, (int)ci.connect_duration.sec % 60);
-            SetWindowTextW(g_static_dur, buf);
+            update_label(g_static_dur, buf);
 
 #ifdef GUI_WITH_VIDEO
             if (vid_active && cap_done != g_call && g_opt.video_cap_dev >= 0) {
@@ -847,9 +868,9 @@ static void refresh_ui(void)
 #endif
         }
     } else {
-        SetWindowTextW(g_static_status, L"空闲");
-        SetWindowTextW(g_static_media, L"媒体：无");
-        SetWindowTextW(g_static_dur, L"通话时长 00:00");
+        update_label(g_static_status, L"空闲");
+        update_label(g_static_media, L"媒体：无");
+        update_label(g_static_dur, L"通话时长 00:00");
         cap_done = -1;
     }
 
@@ -858,14 +879,22 @@ static void refresh_ui(void)
 #endif
 
 #ifdef GUI_WITH_VIDEO
-    EnableWindow(g_chk_video, g_call == PJSUA_INVALID_ID || g_incoming);
+    update_enabled(g_chk_video, g_call == PJSUA_INVALID_ID || g_incoming);
 #endif
-    EnableWindow(g_btn_dial, g_call == PJSUA_INVALID_ID);
-    EnableWindow(g_btn_answer, g_incoming && g_call != PJSUA_INVALID_ID);
-    EnableWindow(g_btn_hangup, g_call != PJSUA_INVALID_ID);
-    EnableWindow(g_btn_mute, g_call != PJSUA_INVALID_ID);
+    update_enabled(g_btn_dial, g_call == PJSUA_INVALID_ID);
+    update_enabled(g_btn_answer, g_incoming && g_call != PJSUA_INVALID_ID);
+    update_enabled(g_btn_hangup, g_call != PJSUA_INVALID_ID);
+    update_enabled(g_btn_mute, g_call != PJSUA_INVALID_ID);
 
-    InvalidateRect(g_main, NULL, FALSE);
+    if (old_reg != g_reg_ok) {
+        const RECT dot = {651, 89, 661, 99};
+        InvalidateRect(g_main, &dot, FALSE);
+    }
+    static int painted_mute = -1;
+    if (painted_mute != g_muted) {
+        painted_mute = g_muted;
+        InvalidateRect(g_btn_mute, NULL, FALSE);
+    }
 }
 
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)

@@ -4,7 +4,7 @@ Windows x64 SIP 客户端，包含语音版、H.264 视频版和供实验使用�
 
 ## 统一客户端
 
-**直接运行**　从 [v0.3.0](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.0) 下载 VoIP-unified-win64.zip，完整解压后运行 VoIP.exe。
+**直接运行**　从 [v0.3.1](https://github.com/wenzijie2002/voip-lab/releases/tag/v0.3.1) 下载 VoIP-unified-win64.zip，完整解压后运行 VoIP.exe。
 
 **源码构建**　双击根目录 build-voip.cmd，或执行 `.\build-voip.cmd Both` 同时准备 Debug 和 Release。见[环境与离线构建说明](deliverables/unified/README.md)。
 
